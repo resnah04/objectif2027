@@ -78,8 +78,9 @@ const METRICS=[
 
 const KEY='obj2027';
 const blank=(name,food,sport)=>({name,food,sport,target:'',goal:5,measures:{},done:{},pending:[]});
-let st={cur:0,url:'',key:'',p:[blank('Moi','omni','pushpull'),blank('Duo','vege','bas')]};
+let st={cur:0,url:'',key:'',p:[blank('Théo','omni','pushpull'),blank('Justine','vege','bas')]};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.p)st=s}catch(e){}
+[['Moi','Théo'],['Duo','Justine']].forEach(([a,b],i)=>{if(st.p[i].name===a)st.p[i].name=b});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){alert("Impossible d'enregistrer sur ce téléphone.")}};
 const me=()=>st.p[st.cur];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
