@@ -15,12 +15,15 @@ h1{font-size:30px;line-height:1.02;letter-spacing:-1px;margin-bottom:14px}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .pill{background:#111;color:#fff;border-radius:40px;padding:9px 16px;font-weight:600;font-size:13px;white-space:nowrap}
-.circles{height:120px;margin:0 -14px 14px;overflow:hidden;display:flex;justify-content:center}
-.circles i{flex:0 0 120px;height:120px;border-radius:50%;background:#dd1515}
+.dash{background:#111;color:#fff;border-radius:26px;padding:16px;margin-bottom:8px}
+.dash svg{width:100%;height:70px;margin-top:8px;display:block}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.stat{border-radius:18px;padding:12px}.stat b{display:block;font-size:24px;font-weight:600}
+.meter{height:6px;border-radius:6px;background:#0002;margin-top:8px;overflow:hidden}.meter u{display:block;height:100%;background:#111}
 .small{font-size:12px;opacity:.6}
 .big{font-size:54px;letter-spacing:-2px;margin-bottom:14px}.big span{opacity:.35}
 .row{display:flex;gap:8px;margin-bottom:18px}
-.tile{flex:1;background:#eae8da;border-radius:18px;padding:12px;min-height:96px;display:flex;flex-direction:column;justify-content:flex-end}
+.tile{flex:1;background:#eae8da;border-radius:18px;padding:12px;min-height:72px;display:flex;flex-direction:column;justify-content:flex-end}
 .tile b{font-size:22px;font-weight:500}
 .stack{padding-bottom:6px}
 .card{display:block;width:100%;text-align:left;border-radius:26px;padding:16px 18px 34px;margin-top:-18px;position:relative;box-shadow:0 -3px 10px #0000001a}
@@ -98,15 +101,28 @@ const card=(c,tag,title,right,attr='',cls='')=>`<button class="card c${c} ${cls}
 const tick=on=>`<span class="check">${on?'✓':''}</span>`;
 const head=t=>`<div class="top"><h1>${t}</h1><button class="pill" data-a="swap">${esc(me().name)} ⇄</button></div>`;
 
+const signed=(v,u)=>(v>0?'+':v<0?'−':'')+fr(Math.abs(v).toFixed(1))+u;
+function dashboard(d){
+ const m=me().measures,keys=Object.keys(m).filter(k=>m[k].poids!=null).sort(),ws=keys.map(k=>m[k].poids);
+ const lastDate=keys[keys.length-1],recent=keys.filter(k=>Date.parse(k)>Date.parse(lastDate)-7*864e5).map(k=>m[k].poids);
+ let curve='<p class="small" style="margin-top:8px">La courbe apparaît après deux pesées.</p>';
+ if(ws.length>1){const t0=Date.parse(keys[0]),span=Date.parse(lastDate)-t0,lo=Math.min(...ws),h=Math.max(...ws)-lo||1;
+  curve=`<svg viewBox="0 0 300 70" preserveAspectRatio="none"><polyline fill="none" stroke="#eeee88" stroke-width="3" vector-effect="non-scaling-stroke" points="${keys.map((k,i)=>(4+(Date.parse(k)-t0)/span*292)+','+(64-(ws[i]-lo)/h*58)).join(' ')}"/></svg>`}
+ const w=last('poids'),v=w?w.v.toFixed(1).split('.'):null,meals=d.meals.filter(Boolean).length,n=sessions(),goal=me().goal,g=last('gras'),mu=last('muscle');
+ const stat=(c,tag,val,extra='')=>`<div class="stat c${c}"><p class="tag">${tag}</p><b>${val}</b>${extra}</div>`;
+ const meter=(x,y)=>`<div class="meter"><u style="width:${Math.min(100,x/y*100)}%"></u></div>`;
+ return `<div class="dash"><p class="small">${w?'Dernier poids, le '+short(w.d):'Ajoute ton poids avec le bouton +'}</p><p class="big" style="margin:0">${v?v[0]+'<span>,'+v[1]+' kg</span>':'<span>– kg</span>'}</p>${curve}</div>
+ <div class="grid">${stat(2,'Depuis le début',ws.length>1?signed(ws[ws.length-1]-ws[0],' kg'):'–')}${stat(0,'Moyenne 7 jours',recent.length?fr((recent.reduce((s,x)=>s+x,0)/recent.length).toFixed(1))+' kg':'–')}
+ ${stat(5,'Séances / semaine',n+' / '+goal,meter(n,goal))}${stat(7,'Repas du jour',meals+' / 4',meter(meals,4))}
+ ${stat(4,'Masse grasse',g?fr(g.v)+' %':'–')}${stat(1,'Muscle',mu?fr(mu.v)+' %':'–')}</div>`;
+}
 const views={
 home(){
- const now=new Date(),i=dow(now),d=me().done[iso(now)]||{meals:[]},w=last('poids'),t=me().target;
- const sp=SPORT[me().sport][i],v=w?w.v.toFixed(1).split('.'):null;
- return head('Mon<br>objectif 2027')+'<div class="circles"><i></i><i></i><i></i></div>'+
- `<p class="small">${w?'Dernier poids, le '+short(w.d):'Ajoute ton poids avec le bouton +'}</p><p class="big">${v?v[0]+'<span>,'+v[1]+' kg</span>':'<span>– kg</span>'}</p>
- <div class="row"><div class="tile"><p class="tag">Cible</p><b>${t?fr(t)+' kg':'À définir'}</b></div>
- <div class="tile"><p class="tag">Écart</p><b>${t&&w?fr(Math.abs(w.v-t).toFixed(1))+' kg':'–'}</b></div>
- <div class="tile"><p class="tag">Séances</p><b>${sessions()} / ${me().goal}</b></div></div><div class="stack">`+
+ const now=new Date(),i=dow(now),d=me().done[iso(now)]||{meals:[]},w=last('poids'),tg=me().target;
+ const sp=SPORT[me().sport][i];
+ return head('Mon<br>objectif 2027')+dashboard(d)+
+ `<div class="row"><div class="tile"><p class="tag">Cible</p><b>${tg?fr(tg)+' kg':'À définir'}</b></div>
+ <div class="tile"><p class="tag">Écart</p><b>${tg&&w?fr(Math.abs(w.v-tg).toFixed(1))+' kg':'–'}</b></div></div><div class="stack">`+
  card(5,'Activité du jour'+(sp[1]?' · '+sp[1]:''),sp[0]+(sp[2]?`<br><span class="small">${sp[2]}</span>`:''),sp[0]=='Repos'?'':tick(d.sport),sp[0]=='Repos'?'':'data-a="sport"',d.sport?'on':'')+
  FOOD[me().food][i].map((m,j)=>card([0,2,1,7][j],MEALS[j],m,tick(d.meals[j]),`data-a="meal" data-i="${j}"`,d.meals[j]?'on':'')).join('')+'</div>';
 },
