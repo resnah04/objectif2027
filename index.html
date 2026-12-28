@@ -120,7 +120,7 @@ const views={
 home(){
  const now=new Date(),i=dow(now),d=me().done[iso(now)]||{meals:[]},w=last('poids'),tg=me().target;
  const sp=SPORT[me().sport][i];
- return head('Mon<br>objectif 2027')+dashboard(d)+
+ return head('Mon<br>objectif 2027')+(status?`<p class="small" style="margin-bottom:8px">${esc(status)}</p>`:'')+dashboard(d)+
  `<div class="row"><div class="tile"><p class="tag">Cible</p><b>${tg?fr(tg)+' kg':'À définir'}</b></div>
  <div class="tile"><p class="tag">Écart</p><b>${tg&&w?fr(Math.abs(w.v-tg).toFixed(1))+' kg':'–'}</b></div></div><div class="stack">`+
  card(5,'Activité du jour'+(sp[1]?' · '+sp[1]:''),sp[0]+(sp[2]?`<br><span class="small">${sp[2]}</span>`:''),sp[0]=='Repos'?'':tick(d.sport),sp[0]=='Repos'?'':'data-a="sport"',d.sport?'on':'')+
@@ -176,25 +176,51 @@ async function api(body){
  const r=await fetch(st.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({...body,key:st.key})});
  const j=await r.json();if(!j.ok)throw new Error(j.error||'refus');return j;
 }
-async function sync(i){
- if(!st.url||!st.key)return false;
- const p=st.p[i];
- while(p.pending.length){const d=p.pending[0];await api({action:'save',profile:i,date:d,values:p.measures[d]});p.pending.shift();save()}
- const j=await api({action:'get',profile:i});
- j.rows.forEach(r=>p.measures[r.date]={...p.measures[r.date],...r.values});save();return true;
+const upgrade=p=>{
+ if(p.pendingDays)return;
+ p.pendingDays=Object.keys(p.done).filter(d=>p.done[d].sport||p.done[d].meals.some(Boolean));
+ p.pendingSet=!!p.target;
+};
+st.p.forEach(upgrade);save();
+let status='',queue=Promise.resolve();
+async function send(list,d,body){
+ list.splice(list.indexOf(d),1);save();
+ try{const j=await api(body);if(j.v!==2)throw new Error('script à mettre à jour')}
+ catch(e){if(!list.includes(d))list.push(d);save();throw e}
 }
+async function run(i){
+ const p=st.p[i];
+ for(const d of [...p.pending])await send(p.pending,d,{action:'save',profile:i,date:d,values:p.measures[d]});
+ for(const d of [...p.pendingDays])await send(p.pendingDays,d,{action:'day',profile:i,date:d,day:p.done[d]});
+ if(p.pendingSet){p.pendingSet=false;try{const j=await api({action:'settings',profile:i,settings:{target:p.target,goal:p.goal,food:p.food,sport:p.sport}});if(j.v!==2)throw new Error('script à mettre à jour')}catch(e){p.pendingSet=true;save();throw e}}
+ const j=await api({action:'get',profile:i});
+ if(j.v!==2)throw new Error('script à mettre à jour');
+ j.rows.forEach(r=>{if(!p.pending.includes(r.date))p.measures[r.date]={...p.measures[r.date],...r.values}});
+ Object.keys(j.done).forEach(d=>{if(!p.pendingDays.includes(d))p.done[d]=j.done[d]});
+ if(j.settings&&!p.pendingSet)Object.assign(p,j.settings);
+ save();
+}
+function sync(i){
+ if(!st.url||!st.key)return Promise.resolve(false);
+ const job=queue.then(()=>run(i)).then(()=>{status='Synchronisé à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});return true},
+  e=>{status='Non synchronisé : '+e.message;throw e});
+ queue=job.catch(()=>{});return job;
+}
+const auto=()=>sync(st.cur).then(render,render);
+const mark=date=>{const l=me().pendingDays;if(!l.includes(date))l.push(date);save();auto()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)auto()});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,i=+b.dataset.i;
  if(views[a]){view=a;scrollTo(0,0)}
- else if(a=='swap'){st.cur=1-st.cur;save()}
- else if(a=='sport'){const d=day(new Date());d.sport=!d.sport;save()}
- else if(a=='meal'){const d=day(new Date());d.meals[i]=!d.meals[i];save()}
+ else if(a=='swap'){st.cur=1-st.cur;save();auto()}
+ else if(a=='sport'){const d=day(new Date());d.sport=!d.sport;mark(iso(new Date()))}
+ else if(a=='meal'){const d=day(new Date());d.meals[i]=!d.meals[i];mark(iso(new Date()))}
  else if(a=='day'){open=open==i?-1:i}
  else if(a=='add')return addForm();
  else if(a=='set')return setForm();
  else if(a=='close')dlg.close();
- else if(a=='saveS'){readSettings();dlg.close()}
- else if(a=='sync'){readSettings();const m=document.getElementById('msg');m.textContent='Synchronisation…';
+ else if(a=='saveS'){readSettings();me().pendingSet=true;save();dlg.close();auto()}
+ else if(a=='sync'){readSettings();if(me().target)me().pendingSet=true;const m=document.getElementById('msg');m.textContent='Synchronisation…';
   try{m.textContent=await sync(st.cur)?'Synchronisé.':"Renseigne l'adresse et la clé."}catch(x){m.textContent='Échec : '+x.message}render();return}
  else if(a=='saveW'){
   const date=val('date'),v={};['poids',...METRICS.map(x=>x[0])].forEach(k=>{const n=num(val(k));if(n!=null)v[k]=n});
@@ -205,4 +231,5 @@ document.addEventListener('click',async e=>{
  render();
 });
 render();
+auto();
 </script></body></html>
