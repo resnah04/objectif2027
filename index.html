@@ -49,6 +49,9 @@ svg.chart{width:100%;height:170px;margin-top:10px}
 .hero{display:block;margin:0 auto;width:170px}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .tiles button{text-align:left;border:2px solid var(--ink);border-radius:var(--rs);padding:12px;font:600 14px/1.5 var(--head)}
+textarea{width:100%;font:inherit;font-size:16px;padding:10px 14px;border:2px solid var(--ink);border-radius:18px;background:#fff;color:var(--ink)}
+a.btn{display:block;width:100%;margin-top:10px;text-align:center;line-height:48px;text-decoration:none;color:var(--ink)}
+.tiles .coach{grid-column:1/-1}
 .tiles span{display:block;font:400 12px 'DM Sans',sans-serif}
 .item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 0}
 .item .check{width:32px;height:32px;flex:0 0 32px;font-size:16px}.item.on .txt{text-decoration:line-through;opacity:.55}.item .txt{flex:1}
@@ -192,7 +195,26 @@ function streak(ps){
 const days=n=>n+(n>1?' jours':' jour');
 const tiles=()=>{const h=shop(),left=shopList().filter(x=>!h.checked[x.n]).length;
  return `<div class="tiles"><button class="c4" data-a="shop">Courses<span>${left} articles à prendre</span></button><button class="c3" data-a="gym">Salle<span>${days(entries('lift').length).replace(/ jours?/,'')} série(s) notée(s)</span></button>
- <button class="c1" data-a="runs">Runs<span>${fr(Math.round(entries('run').filter(e=>e.date>=monday()).reduce((t,e)=>t+e.km,0)*10)/10)} km cette semaine</span></button><button class="c0" data-a="serie">Série à deux<span>${days(streak(st.p))} d'affilée</span></button></div>`};
+ <button class="c1" data-a="runs">Runs<span>${fr(Math.round(entries('run').filter(e=>e.date>=monday()).reduce((t,e)=>t+e.km,0)*10)/10)} km cette semaine</span></button><button class="c0" data-a="serie">Série à deux<span>${days(streak(st.p))} d'affilée</span></button><button class="c8 coach" data-a="coach">Demander au coach<span>Copie ta semaine et ouvre Claude</span></button></div>`};
+
+// --- Coach : résumé copié à la main dans Claude, rien n'est envoyé par l'appli ---
+function summary(q){
+ const p=me(),m=p.measures,keys=Object.keys(m).filter(k=>m[k].poids!=null).sort().slice(-7);
+ const week=weekDates().filter(d=>iso(d)<=iso(new Date())).map(d=>{const x=p.done[iso(d)]||{meals:[]},sp=SPORT[p.sport][dow(d)][0];return `- ${DAYS[dow(d)]} : ${x.meals.filter(Boolean).length}/4 repas cochés, ${sp=='Repos'?'repos':sp+(x.sport?' (faite)':' (pas cochée)')}`});
+ const lifts=entries('lift').slice(0,10).map(e=>`- ${short(e.date)} ${e.ex} : ${fr(e.kg)} kg, ${e.sets} x ${e.reps}`),runs=entries('run').slice(0,5).map(e=>`- ${short(e.date)} : ${fr(e.km)} km en ${clock(e.min)} (${pace(e.km,e.min)})`);
+ const t=FOOD[p.food][dow(new Date())];
+ return ['Tu es mon coach sport et nutrition. Réponds en français, court et concret. Ne pose pas de diagnostic médical.',
+  `Profil : ${p.name}, repas ${p.food=='vege'?'végétariens':'avec viande et poisson'}, objectif ${p.goal} séances par semaine${p.target?', poids cible '+fr(p.target)+' kg':''}.`,
+  keys.length?'Dernières pesées : '+keys.map(k=>short(k)+' '+fr(m[k].poids)+' kg').join(', '):'Pas encore de pesée.',
+  'Cette semaine :',...week,"Menu prévu aujourd'hui : "+t.map((x,i)=>MEALS[i]+' : '+x).join(' ; '),
+  ...(lifts.length?['Salle :',...lifts]:[]),...(runs.length?['Runs :',...runs]:[]),
+  '','Ma question : '+(q||'Fais le point sur ma semaine et donne-moi 3 conseils.')].join('\n');
+}
+function coachForm(){
+ dlg.className='set';dlg.innerHTML=`<div class="top"><h1>Le coach</h1><img src="${cat('science')}" alt=""></div><label for="q">Ta question (facultatif)</label><textarea id="q" rows="3" placeholder="Que manger après ma séance ?"></textarea>
+ <p class="small" style="margin-top:8px">Le bouton copie ta semaine (repas, séances, pesées, salle, runs). Ouvre ensuite Claude et colle le texte.</p><p id="msg"></p><button class="btn dark" data-a="copy">Copier mon résumé</button><a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">Ouvrir Claude</a><div class="actions"><button class="btn" data-a="close">Fermer</button></div>`;
+ dlg.showModal();
+}
 const inp=(id,l,cls='',extra='inputmode="decimal"',v='')=>`<div class="${cls}"><label for="${id}">${l}</label><input id="${id}" value="${v}" ${extra}></div>`;
 
 const views={
@@ -332,6 +354,9 @@ document.addEventListener('click',async e=>{
  else if(a=='addRun'){const km=num(val('km')),min=minutes(val('time')),date=val('rdate');
   if(!km||!min||!date){document.getElementById('msg').textContent='Entre la distance et le temps.';return}
   return putLog({id:newId(),type:'run',date,km,min})}
+ else if(a=='coach')return coachForm();
+ else if(a=='copy'){const text=summary(val('q')),m=document.getElementById('msg');
+  try{await navigator.clipboard.writeText(text);m.textContent='Copié. Ouvre Claude et colle.'}catch(x){m.innerHTML=`Copie ce texte à la main :<textarea rows="8" readonly>${esc(text)}</textarea>`}return}
  else if(a=='add')return addForm();
  else if(a=='set')return setForm();
  else if(a=='close')dlg.close();
