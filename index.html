@@ -47,6 +47,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .bars i{display:block;width:100%;background:#87CEEB;border-radius:18px}.bars .done i{background:#FF7D63}
 svg.chart{width:100%;height:170px;margin-top:10px}
 .hero{display:block;margin:0 auto;width:170px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tiles button{text-align:left;border:2px solid var(--ink);border-radius:var(--rs);padding:12px;font:600 14px/1.5 var(--head)}
+.tiles span{display:block;font:400 12px 'DM Sans',sans-serif}
+.item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 0}
+.item .check{width:32px;height:32px;flex:0 0 32px;font-size:16px}.item.on .txt{text-decoration:line-through;opacity:.55}.item .txt{flex:1}
+.form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 8px}.form .wide{grid-column:1/-1}
+.del{width:32px;height:32px;border:2px solid var(--ink);border-radius:50%;background:#fff;flex:0 0 32px}
 .note{display:flex;align-items:center;gap:14px}.note img{width:92px}
 nav{position:fixed;left:8px;right:8px;margin:0 auto;max-width:400px;bottom:calc(env(safe-area-inset-bottom) + 8px);display:flex;justify-content:space-between;align-items:center;gap:4px;background:var(--ink);border:2px solid var(--ink);border-radius:40px;padding:6px}
 nav button{height:46px;border-radius:30px;padding:0 10px;color:#fff;font-size:12px}
@@ -116,7 +123,7 @@ const weekDates=()=>{const n=new Date();return DAYS.map((_,i)=>new Date(n.getFul
 const sessions=()=>weekDates().filter(d=>(me().done[iso(d)]||{}).sport).length;
 
 let view='home',open=dow(new Date());
-const FACE={home:'av1',week:'av2',progress:'av3',details:'av4'};
+const FACE={home:'av1',week:'av2',progress:'av3',details:'av4',shop:'av2',gym:'av3',runs:'av1',serie:'av4'};
 const head=t=>`<div class="top"><h1>${t}</h1><button class="pill" data-a="swap" aria-label="Changer de profil"><i><img src="${st.cur?'img/f-avj.svg':'img/h-'+FACE[view]+'.svg'}" alt=""></i>${esc(me().name)} ⇄</button></div>`;
 
 const signed=(v,u)=>(v>0?'+':v<0?'−':'')+fr(Math.abs(v).toFixed(1))+u;
@@ -135,10 +142,86 @@ function dashboard(d){
  ${stat(4,'Masse grasse',g?fr(g.v)+' %':'–')}${stat(7,'Muscle',mu?fr(mu.v)+' %':'–')}${stat(6,'Cible',me().target?fr(me().target)+' kg':'À définir')}${stat(6,'Écart',me().target&&w?fr(Math.abs(w.v-me().target).toFixed(1))+' kg':'–')}</div>`;
 }
 const row=(c,img,tag,title,note,attr,on,check=true)=>`<button class="card meal c${c} ${on?'on':''}" ${attr}><span class="round"><img src="${img}" alt=""></span><span class="txt"><span class="tag">${tag}</span><strong>${title}</strong>${note?`<span class="small">${note}</span>`:''}</span>${check?`<span class="check">${on?'✓':''}</span>`:''}</button>`;
+// --- Courses ---
+const AISLES=['Fruits et légumes','Viandes, poissons, protéines','Féculents et pain','Crèmerie et oeufs','Épicerie'];
+const ING={F:0,P:1,C:2,D:3,E:4};
+const I=s=>s.split(',').map(x=>({a:ING[x[0]],n:x.slice(2)}));
+const MEALING={
+"Skyr, flocons d'avoine, banane":"D:Skyr,C:Flocons d'avoine,F:Bananes","Oeufs, pain complet, kiwi":"D:Oeufs,C:Pain complet,F:Kiwis",
+"Porridge, fruits rouges, noix":"C:Flocons d'avoine,D:Lait ou boisson végétale,F:Fruits rouges,E:Noix",
+"Skyr, muesli sans sucre ajouté, poire":"D:Skyr,E:Muesli sans sucre ajouté,F:Poires","Oeufs, pain complet, orange":"D:Oeufs,C:Pain complet,F:Oranges",
+"Pancakes à l'avoine, fruits":"C:Flocons d'avoine,D:Oeufs,D:Lait ou boisson végétale,F:Fruits au choix","Fromage blanc, granola, fruits":"D:Fromage blanc,E:Granola,F:Fruits au choix",
+"Pomme et amandes":"F:Pommes,E:Amandes","Fromage blanc et fruits":"D:Fromage blanc,F:Fruits au choix","Banane et yaourt":"F:Bananes,D:Yaourts",
+"Fruit et noix":"F:Fruits au choix,E:Noix","Fromage blanc et miel":"D:Fromage blanc,E:Miel","Yaourt et fruit":"D:Yaourts,F:Fruits au choix","Fruit, selon la faim":"F:Fruits au choix",
+"Poulet, riz, haricots verts":"P:Poulet,C:Riz,F:Haricots verts","Salade de lentilles, thon, crudités":"E:Lentilles,P:Thon,F:Crudités",
+"Boeuf maigre, pâtes complètes, courgettes":"P:Boeuf maigre,C:Pâtes complètes,F:Courgettes","Wrap poulet, crudités, houmous":"C:Wraps,P:Poulet,F:Crudités,E:Houmous",
+"Bol quinoa, pois chiches, légumes rôtis":"C:Quinoa,E:Pois chiches,F:Légumes à rôtir","Poulet rôti, pommes de terre, salade":"P:Poulet,F:Pommes de terre,F:Salade verte",
+"Repas plaisir, avec des légumes":"F:Légumes au choix","Saumon, pommes de terre, brocoli":"P:Saumon,F:Pommes de terre,F:Brocolis",
+"Dinde, semoule complète, ratatouille":"P:Dinde,C:Semoule complète,F:Légumes à ratatouille","Omelette, salade, pain complet":"D:Oeufs,F:Salade verte,C:Pain complet",
+"Cabillaud, riz, poireaux":"P:Cabillaud,C:Riz,F:Poireaux","Pizza maison, jambon, légumes, salade":"C:Pâte à pizza,E:Sauce tomate,P:Jambon,D:Mozzarella,F:Légumes au choix,F:Salade verte",
+"Soupe de légumes, tartines au chèvre":"F:Légumes à soupe,C:Pain complet,D:Fromage de chèvre","Salade complète, oeuf, féculent":"F:Salade verte,F:Crudités,D:Oeufs,C:Féculent au choix",
+"Tofu, riz, haricots verts":"P:Tofu,C:Riz,F:Haricots verts","Salade de lentilles, feta, crudités":"E:Lentilles,D:Feta,F:Crudités",
+"Pâtes complètes, sauce aux lentilles, courgettes":"C:Pâtes complètes,E:Lentilles,E:Sauce tomate,F:Courgettes","Wrap falafels, crudités, houmous":"C:Wraps,P:Falafels,F:Crudités,E:Houmous",
+"Tofu rôti, pommes de terre, salade":"P:Tofu,F:Pommes de terre,F:Salade verte","Repas plaisir végétarien":"F:Légumes au choix",
+"Galettes de lentilles, pommes de terre, brocoli":"E:Lentilles,F:Pommes de terre,F:Brocolis","Semoule complète, pois chiches, ratatouille":"C:Semoule complète,E:Pois chiches,F:Légumes à ratatouille",
+"Dahl de lentilles corail, riz, poireaux":"E:Lentilles corail,E:Lait de coco,C:Riz,F:Poireaux","Pizza maison, mozzarella, légumes, salade":"C:Pâte à pizza,E:Sauce tomate,D:Mozzarella,F:Légumes au choix,F:Salade verte"};
+const monday=()=>iso(weekDates()[0]);
+function shopList(){
+ const l={};st.p.forEach((p,w)=>FOOD[p.food].flat().forEach(m=>I(MEALING[m]||'').forEach(g=>{const x=l[g.n]||(l[g.n]={a:g.a,n:g.n,c:[0,0]});x.c[w]++})));
+ return Object.values(l).sort((a,b)=>a.a-b.a||a.n.localeCompare(b.n,'fr'));
+}
+const shop=()=>{if(!st.shop||st.shop.week!==monday())st.shop={week:monday(),checked:{},pending:[]};return st.shop};
+const tickShop=n=>{const h=shop();h.checked[n]=!h.checked[n];if(!h.pending.includes(n))h.pending.push(n);save();auto()};
+
+// --- Salle et runs ---
+const EXOS=['Développé couché','Développé militaire','Dips','Élévations latérales','Extensions triceps','Tractions','Tirage vertical','Rowing','Curl biceps','Squat','Presse à cuisses','Fentes','Hip thrust','Soulevé de terre','Leg curl','Leg extension','Abducteurs','Mollets'];
+const entries=type=>Object.values(me().log||{}).filter(e=>e.type===type&&!e.del).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
+function putLog(e){const p=me();p.log=p.log||{};p.pendingLog=p.pendingLog||[];p.log[e.id]=e;if(!p.pendingLog.includes(e.id))p.pendingLog.push(e.id);save();render();auto()}
+const minutes=t=>{const m=String(t).match(/^(\d+)\s*[:h'](\d{1,2})$/);return m?+m[1]+m[2]/60:num(String(t))};
+const pace=(km,min)=>{const x=Math.round(min/km*60);return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')+' /km'};
+const clock=min=>{const x=Math.round(min*60);return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')};
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+// --- Série ---
+const okDay=(p,d)=>{const x=p.done[iso(d)];return !!x&&[0,1,2,3].every(i=>x.meals[i])&&(SPORT[p.sport][dow(d)][0]=='Repos'||!!x.sport)};
+function streak(ps){
+ const d=new Date();d.setHours(12,0,0,0);const all=x=>ps.every(p=>okDay(p,x));
+ if(!all(d))d.setDate(d.getDate()-1);
+ let n=0;while(all(d)){n++;d.setDate(d.getDate()-1)}return n;
+}
+const days=n=>n+(n>1?' jours':' jour');
+const tiles=()=>{const h=shop(),left=shopList().filter(x=>!h.checked[x.n]).length;
+ return `<div class="tiles"><button class="c4" data-a="shop">Courses<span>${left} articles à prendre</span></button><button class="c3" data-a="gym">Salle<span>${days(entries('lift').length).replace(/ jours?/,'')} série(s) notée(s)</span></button>
+ <button class="c1" data-a="runs">Runs<span>${fr(Math.round(entries('run').filter(e=>e.date>=monday()).reduce((t,e)=>t+e.km,0)*10)/10)} km cette semaine</span></button><button class="c0" data-a="serie">Série à deux<span>${days(streak(st.p))} d'affilée</span></button></div>`};
+const inp=(id,l,cls='',extra='inputmode="decimal"',v='')=>`<div class="${cls}"><label for="${id}">${l}</label><input id="${id}" value="${v}" ${extra}></div>`;
+
 const views={
+shop(){
+ const h=shop(),list=shopList();
+ return head('Liste de<br>courses')+`<p class="small">Semaine du ${short(h.week)}, pour vous deux. Le chiffre indique le nombre de repas de la semaine où l'article sert.</p>`+
+ AISLES.map((a,k)=>`<div class="card c${[0,4,5,3,1][k]}"><p class="line"><strong>${a}</strong></p>${list.filter(x=>x.a===k).map(x=>`<button class="item ${h.checked[x.n]?'on':''}" data-a="buy" data-n="${esc(x.n)}"><span class="check">${h.checked[x.n]?'✓':''}</span><span class="txt">${esc(x.n)}</span><span class="small">× ${x.c[0]+x.c[1]}</span></button>`).join('')}</div>`).join('');
+},
+gym(){
+ const by={};entries('lift').forEach(e=>(by[e.ex]=by[e.ex]||[]).push(e));
+ return head('Carnet<br>de salle')+`<div class="card c6"><div class="form">${inp('ex','Exercice','wide','list="exos" autocomplete="off"')}<datalist id="exos">${[...new Set([...Object.keys(by),...EXOS])].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+ ${inp('kg','Charge (kg)')}${inp('sets','Séries','','inputmode="numeric"')}${inp('reps','Répét.','','inputmode="numeric"')}${inp('ldate','Date','wide','type="date"',iso(new Date()))}</div><p id="msg"></p><button class="btn dark" data-a="addLift">Ajouter</button></div>`+
+ (Object.keys(by).length?Object.entries(by).map(([ex,l],k)=>{const diff=l[0].kg-l[l.length-1].kg;return `<div class="card c${k%5}"><div class="line"><strong>${esc(ex)}</strong><em>${fr(l[0].kg)} kg</em></div>${l.length>1?`<p class="small">${diff>=0?'+':'−'}${fr(Math.round(Math.abs(diff)*10)/10)} kg depuis le ${short(l[l.length-1].date)}</p>`:''}${l.slice(0,5).map(e=>`<div class="item"><span class="txt small">${short(e.date)} · ${fr(e.kg)} kg · ${e.sets} × ${e.reps}</span><button class="del" data-a="delLog" data-n="${e.id}" aria-label="Supprimer">×</button></div>`).join('')}</div>`}).join(''):'<p class="small">Aucune série notée pour l’instant.</p>');
+},
+runs(){
+ const l=entries('run'),w=l.filter(e=>e.date>=monday()),km=w.reduce((t,e)=>t+e.km,0),min=w.reduce((t,e)=>t+e.min,0);
+ return head('Mes<br>runs')+`<div class="card c8"><p class="tag">Cette semaine</p><div class="line"><strong>${fr(Math.round(km*100)/100)} km</strong><em>${km?pace(km,min):'–'}</em></div></div>
+ <div class="card c6"><div class="form">${inp('km','Distance (km)')}${inp('time','Temps (min ou 32:30)','wide','inputmode="text"')}${inp('rdate','Date','wide','type="date"',iso(new Date()))}</div><p id="msg"></p><button class="btn dark" data-a="addRun">Ajouter</button></div>`+
+ (l.length?l.slice(0,20).map((e,k)=>`<div class="card c${k%5}"><div class="line"><strong>${fr(e.km)} km</strong><em>${pace(e.km,e.min)}</em></div><div class="line"><span class="small">${short(e.date)} · ${clock(e.min)}</span><button class="del" data-a="delLog" data-n="${e.id}" aria-label="Supprimer">×</button></div></div>`).join(''):'<p class="small">Aucun run noté pour l’instant.</p>')+`<img class="hero" src="${cat('run')}" alt="">`;
+},
+serie(){
+ const ds=weekDates(),today=iso(new Date());
+ return head('Série<br>à deux')+`<div class="card c8"><p class="tag">Jours réussis d'affilée, tous les deux</p><p class="big">${streak(st.p)}</p></div>`+
+ st.p.map((p,k)=>`<div class="card c${k?4:5}"><div class="line"><strong>${esc(p.name)}</strong><em>${days(streak([p]))}</em></div><div class="bars">${ds.map((d,i)=>`<div><s style="height:44px"><i style="height:${okDay(p,d)?100:0}%"></i></s>${DAYS[i].slice(0,3)}</div>`).join('')}</div></div>`).join('')+
+ `<p class="small">Un jour est réussi quand les 4 repas sont cochés, plus la séance les jours d'entraînement. La journée en cours ne casse pas la série.</p><img class="hero" src="${cat('champ')}" alt="">`;
+},
 home(){
  const now=new Date(),i=dow(now),d=me().done[iso(now)]||{meals:[]},sp=SPORT[me().sport][i],rest=sp[0]=='Repos';
- return head('Mon<br>objectif 2027')+(status?`<p class="small">${esc(status)}</p>`:'')+dashboard(d)+'<div class="stack">'+
+ return head('Mon<br>objectif 2027')+(status?`<p class="small">${esc(status)}</p>`:'')+dashboard(d)+tiles()+'<div class="stack">'+
  row(2,actImg(i),'Activité du jour'+(sp[1]?' · '+sp[1]:''),sp[0],sp[2],rest?'':'data-a="sport"',d.sport,!rest)+
  FOOD[me().food][i].map((m,j)=>row([0,1,4,3][j],mealImg(m),MEALS[j],m,'',`data-a="meal" data-i="${j}"`,d.meals[j])).join('')+'</div>';
 },
@@ -210,12 +293,20 @@ async function run(i){
  for(const d of [...p.pending])await send(p.pending,d,{action:'save',profile:i,date:d,values:p.measures[d]});
  for(const d of [...p.pendingDays])await send(p.pendingDays,d,{action:'day',profile:i,date:d,day:p.done[d]});
  if(p.pendingSet){p.pendingSet=false;try{const j=await api({action:'settings',profile:i,settings:{target:p.target,goal:p.goal,food:p.food,sport:p.sport}});if(j.v!==2)throw new Error('script à mettre à jour')}catch(e){p.pendingSet=true;save();throw e}}
- const j=await api({action:'get',profile:i});
+ const j=await api({action:'get',profile:i,week:shop().week});
  if(j.v!==2)throw new Error('script à mettre à jour');
  j.rows.forEach(r=>{if(!p.pending.includes(r.date))p.measures[r.date]={...p.measures[r.date],...r.values}});
  Object.keys(j.done).forEach(d=>{if(!p.pendingDays.includes(d))p.done[d]=j.done[d]});
  if(j.settings&&!p.pendingSet)Object.assign(p,j.settings);
  save();
+ if(j.extra!==1)return;
+ p.log=p.log||{};p.pendingLog=p.pendingLog||[];
+ const log={};j.log.forEach(e=>log[e.id]=e);p.pendingLog.forEach(id=>log[id]=p.log[id]);p.log=log;
+ const h=shop(),c={...j.shop};h.pending.forEach(n=>c[n]=h.checked[n]);h.checked=c;save();
+ const ids=[...p.pendingLog];
+ if(ids.length){const sent=ids.map(id=>p.log[id]);await api({action:'journal',profile:i,entries:sent});p.pendingLog=p.pendingLog.filter(id=>!ids.includes(id)||p.log[id]!==sent[ids.indexOf(id)]);save()}
+ const names=[...h.pending];
+ if(names.length){const items={};names.forEach(n=>items[n]=!!h.checked[n]);await api({action:'courses',profile:i,week:h.week,items});h.pending=h.pending.filter(n=>!names.includes(n)||!!h.checked[n]!==items[n]);save()}
 }
 function sync(i){
  if(!st.url||!st.key)return Promise.resolve(false);
@@ -233,6 +324,14 @@ document.addEventListener('click',async e=>{
  else if(a=='sport'){const d=day(new Date());d.sport=!d.sport;mark(iso(new Date()))}
  else if(a=='meal'){const d=day(new Date());d.meals[i]=!d.meals[i];mark(iso(new Date()))}
  else if(a=='day'){open=open==i?-1:i}
+ else if(a=='buy'){tickShop(b.dataset.n)}
+ else if(a=='delLog'){const x=me().log[b.dataset.n];if(x&&confirm('Supprimer cette ligne ?'))putLog({...x,del:true});return}
+ else if(a=='addLift'){const ex=val('ex').replace(/^[=+\-@\s]+/,'').slice(0,60),kg=num(val('kg')),sets=num(val('sets')),reps=num(val('reps')),date=val('ldate');
+  if(!ex||kg==null||!sets||!reps||!date){document.getElementById('msg').textContent='Remplis tous les champs (charge supérieure à 0).';return}
+  return putLog({id:newId(),type:'lift',date,ex,kg,sets,reps})}
+ else if(a=='addRun'){const km=num(val('km')),min=minutes(val('time')),date=val('rdate');
+  if(!km||!min||!date){document.getElementById('msg').textContent='Entre la distance et le temps.';return}
+  return putLog({id:newId(),type:'run',date,km,min})}
  else if(a=='add')return addForm();
  else if(a=='set')return setForm();
  else if(a=='close')dlg.close();
